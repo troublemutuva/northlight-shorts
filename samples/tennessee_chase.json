@@ -1,0 +1,30 @@
+{
+ "skip": false,
+ "topic_key": "tennessee-stolen-semi-chase",
+ "category": "US NEWS",
+ "breaking": true,
+ "date_label": "DEC 24, 2026",
+ "hook": {"banner": "POLICE CHASE", "lines": ["STOLEN SEMI.", "90+ MPH", "CHRISTMAS EVE."],
+          "narration": "A stolen semi truck. A 90 mph chase. On Christmas Eve."},
+ "scenes": [
+  {"type": "headline", "kicker": "TENNESSEE, USA", "big": "DEC 24", "sub": "1:02 PM", "tag": "Crash in Washington County",
+   "narration": "Just after 1 p.m. on December 24, Tennessee troopers tried to stop a Kenworth truck after a crash in Washington County."},
+  {"type": "person", "kicker": "THE DRIVER", "big": "Shannon Cline", "sub": "33 • West Virginia", "tag": "Refused to pull over",
+   "narration": "Police say the driver, 33-year-old Shannon Cline of West Virginia, refused to pull over."},
+  {"type": "number", "kicker": "TOP SPEED", "value": "90+", "unit": "mph", "sub": "Greene, Hamblen, Hawkins, Grainger",
+   "narration": "The chase tore through Greene, Hamblen, Hawkins and Grainger counties, at speeds above 90 mph."},
+  {"type": "cards", "kicker": "THE DAMAGE", "items": [
+     {"main": "Pickup overturned", "sub": "struck during the chase"},
+     {"main": "2 people hospitalised", "sub": "non-life-threatening injuries"},
+     {"main": "1 trooper injured", "sub": "patrol vehicles damaged"}],
+   "narration": "Police say the truck struck and flipped a pickup. Two people went to hospital with non-life-threatening injuries. A trooper was also hurt."},
+  {"type": "list", "kicker": "CHARGES", "items": ["Reckless endangerment", "Driving under the influence", "Evading arrest", "Simple possession"],
+   "note": "Allegations — not convictions",
+   "narration": "It ended in Sullivan County with Cline in custody. He faces charges including reckless endangerment, DUI and evading arrest. These are allegations, not convictions."}
+ ],
+ "outro_narration": "Follow Northlight Brief for the biggest stories, in sixty seconds.",
+ "title": "Stolen Semi, 90 MPH Police Chase on Christmas Eve in Tennessee",
+ "description": "A stolen Kenworth truck led troopers on a 90+ mph chase across Tennessee on Christmas Eve before the driver was arrested in Sullivan County.",
+ "hashtags": ["#Shorts", "#Tennessee", "#BreakingNews"],
+ "source_names": ["Tennessee Highway Patrol", "NBC News", "WTVF"]
+}
