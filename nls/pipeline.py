@@ -55,6 +55,7 @@ def usable(q):
 
 
 def pick_story(st, geo):
+    llm_errors = 0
     if not (os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("ANTHROPIC_API_KEY", "").strip()):
         raise RuntimeError("No LLM key: add the GEMINI_API_KEY repository secret")
     for tr in trends.google_trends(geo=geo, limit=30):
@@ -67,7 +68,10 @@ def pick_story(st, geo):
         try:
             sc = scriptmod.write_script(tr, sources)
         except Exception as e:
-            print("  skip: script error", e); continue
+            print("  skip: script error", e); llm_errors += 1
+            if llm_errors >= 3:
+                raise RuntimeError(f"LLM keeps failing: {e}")
+            continue
         if sc.get("skip"):
             print("  skip:", sc.get("reason")); continue
         if already_done(st, tr["query"], sc.get("topic_key")):

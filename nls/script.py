@@ -64,6 +64,36 @@ def _extract_json(text):
     return json.loads(text[start:end + 1])
 
 
+_model_cache = {}
+
+
+def _version(name):
+    m = re.search(r"gemini-(\d+(?:\.\d+)?)", name)
+    return float(m.group(1)) if m else 0.0
+
+
+def gemini_model(key):
+    """Use GEMINI_MODEL if set, else the newest stable 'flash' model this key can use."""
+    if os.getenv("GEMINI_MODEL"):
+        return os.environ["GEMINI_MODEL"]
+    if "name" in _model_cache:
+        return _model_cache["name"]
+    r = requests.get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
+                     headers={"x-goog-api-key": key}, timeout=30)
+    r.raise_for_status()
+    names = [m["name"].split("/", 1)[1] for m in r.json().get("models", [])
+             if "generateContent" in m.get("supportedGenerationMethods", [])]
+    flash = [n for n in names if n.startswith("gemini-") and "flash" in n and "lite" not in n
+             and not any(x in n for x in ("image", "tts", "audio", "live", "thinking", "exp"))]
+    if not flash:
+        raise RuntimeError(f"No Gemini flash model available to this key: {names[:10]}")
+    # prefer stable (no 'preview'), then highest version, then shortest name (the alias)
+    flash.sort(key=lambda n: ("preview" in n, -_version(n), len(n)))
+    _model_cache["name"] = flash[0]
+    print(f"[llm] using {flash[0]}")
+    return flash[0]
+
+
 def call_llm(system, user):
     if os.getenv("ANTHROPIC_API_KEY"):
         r = requests.post(
@@ -78,7 +108,7 @@ def call_llm(system, user):
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
         raise RuntimeError("GEMINI_API_KEY secret is missing or empty")
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    model = gemini_model(key)
     r = requests.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         headers={"x-goog-api-key": key},
@@ -86,7 +116,10 @@ def call_llm(system, user):
               "contents": [{"role": "user", "parts": [{"text": user}]}],
               "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}},
         timeout=120)
-    r.raise_for_status()
+    if r.status_code == 404 and _model_cache.get("name") == model:
+        _model_cache.clear()  # model retired: rediscover next call
+    if not r.ok:
+        raise RuntimeError(f"Gemini {model} HTTP {r.status_code}: {r.text[:200]}")
     return r.json()["candidates"][0]["content"]["parts"][0]["text"]
 
 
