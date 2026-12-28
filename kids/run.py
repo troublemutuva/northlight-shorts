@@ -39,7 +39,10 @@ def main():
     ap.add_argument("--out", default="out")
     a = ap.parse_args()
     now = datetime.now(timezone.utc)
-    fmt = a.format or ROTATION[min(2, now.hour // 8)]  # ~03 UTC animals, ~09 count, ~15 colors
+    mu_hour = (now.hour + 4) % 24  # Mauritius time
+    fmt = a.format or ("animals" if mu_hour < 10 else "count" if mu_hour < 16 else "colors")
+    if not a.no_upload and not os.getenv("NTFY_TOPIC", "").strip() and os.getenv("KIDS_PUBLISH_MODE", os.getenv("PUBLISH_MODE", "phone")) != "api":
+        raise RuntimeError("NTFY_TOPIC secret is missing, so the video could not be sent to your phone")
     st = load()
     recent = {p["key"] for p in st["posted"]}
     os.makedirs(a.out, exist_ok=True)

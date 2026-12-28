@@ -47,9 +47,18 @@ def already_done(st, query, topic_key=None):
     return False
 
 
+BAD_QUERY = re.compile(r"near me|weather|lottery|powerball|mega millions|login|sign in|horoscope|obituar", re.I)
+
+
+def usable(q):
+    return q.isascii() and len(q) >= 3 and not BAD_QUERY.search(q)
+
+
 def pick_story(st, geo):
-    for tr in trends.google_trends(geo=geo, limit=25):
-        if already_done(st, tr["query"]):
+    if not (os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("ANTHROPIC_API_KEY", "").strip()):
+        raise RuntimeError("No LLM key: add the GEMINI_API_KEY repository secret")
+    for tr in trends.google_trends(geo=geo, limit=30):
+        if not usable(tr["query"]) or already_done(st, tr["query"]):
             continue
         print(f"[trend] {tr['query']} (~{tr['traffic']})")
         sources = trends.gather_sources(tr)
@@ -78,6 +87,8 @@ def main():
     a = ap.parse_args()
 
     os.makedirs(a.out, exist_ok=True)
+    if not a.no_upload and not os.getenv("NTFY_TOPIC", "").strip() and os.getenv("PUBLISH_MODE", "phone") != "api":
+        raise RuntimeError("NTFY_TOPIC secret is missing, so the video could not be sent to your phone")
     st = load_state()
     if a.sample:
         with open(a.sample) as f:

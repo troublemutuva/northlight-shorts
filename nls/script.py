@@ -75,10 +75,13 @@ def call_llm(system, user):
             timeout=120)
         r.raise_for_status()
         return "".join(b.get("text", "") for b in r.json()["content"])
-    key = os.environ["GEMINI_API_KEY"]
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY secret is missing or empty")
     model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     r = requests.post(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}",
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        headers={"x-goog-api-key": key},
         json={"systemInstruction": {"parts": [{"text": system}]},
               "contents": [{"role": "user", "parts": [{"text": user}]}],
               "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}},
