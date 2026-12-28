@@ -82,16 +82,18 @@ def gemini_models(key):
     r.raise_for_status()
     names = [m["name"].split("/", 1)[1] for m in r.json().get("models", [])
              if "generateContent" in m.get("supportedGenerationMethods", [])]
-    flash = [n for n in names if n.startswith("gemini-") and "flash" in n and "lite" not in n
+    flash = [n for n in names if n.startswith("gemini-") and "flash" in n
              and not any(x in n for x in ("image", "tts", "audio", "live", "thinking", "exp"))]
     if not flash:
         raise RuntimeError(f"No Gemini flash model available to this key: {names[:10]}")
     # prefer stable (no 'preview'), then highest version, then shortest name (the alias)
-    flash.sort(key=lambda n: ("preview" in n, -_version(n), len(n)))
+    # full Flash models first (better writing), Lite last (bigger free quota); stable before preview
+    flash.sort(key=lambda n: ("lite" in n, "preview" in n, -_version(n), len(n)))
+    flash = [n for n in flash if "lite" not in n][:3] + [n for n in flash if "lite" in n][:2]
     if os.getenv("GEMINI_MODEL"):
         flash.insert(0, os.environ["GEMINI_MODEL"])
-    _model_cache["names"] = flash[:4]
-    print(f"[llm] models: {flash[:4]}")
+    _model_cache["names"] = flash
+    print(f"[llm] models: {flash}")
     return _model_cache["names"]
 
 
@@ -113,17 +115,28 @@ def call_llm(system, user):
     for model in gemini_models(key):
         for wait in (0, 10, 30):  # back off on "busy" errors, then try the next model
             time.sleep(wait)
-            r = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                headers={"x-goog-api-key": key},
-                json={"systemInstruction": {"parts": [{"text": system}]},
-                      "contents": [{"role": "user", "parts": [{"text": user}]}],
-                      "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}},
-                timeout=120)
+            try:
+                r = requests.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    headers={"x-goog-api-key": key},
+                    json={"systemInstruction": {"parts": [{"text": system}]},
+                          "contents": [{"role": "user", "parts": [{"text": user}]}],
+                          "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}},
+                    timeout=90)
+            except requests.RequestException as e:  # timeout / connection drop: model is overloaded
+                last = f"Gemini {model} network error: {e}"
+                print("[llm]", last[:160])
+                break
             if r.ok:
-                return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                try:
+                    return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                except (KeyError, IndexError, ValueError):
+                    last = f"Gemini {model} returned no text: {r.text[:150]}"
+                    break
             last = f"Gemini {model} HTTP {r.status_code}: {r.text[:200]}"
             print("[llm]", last.replace("\n", " ")[:160])
+            if r.status_code == 429 and "quota" in r.text.lower():
+                break  # daily/minute quota used up for this model: next model
             if r.status_code not in (429, 500, 502, 503, 504):
                 break  # not a temporary error: try the next model
     raise RuntimeError(last)
