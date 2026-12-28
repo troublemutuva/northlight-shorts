@@ -132,7 +132,7 @@ def main():
                 + ", ".join(sc.get("source_names", [])) + "\n\n" + " ".join(sc.get("hashtags", ["#Shorts"]))
                 + "\n\nAudience: Not made for kids. Check facts: " + " ".join(sc.get("_urls", [])[:3]))
         notify.push("New Short ready: " + sc["title"][:60], text, priority="high")
-        notify.push_file(mp4, f"northlight_{stamp}.mp4", "Video file")
+        notify.send_video(mp4, f"northlight_{stamp}.mp4", "Northlight video file")
         print("[phone] sent to ntfy")
     st["posted"].append(entry)
     save_state(st)

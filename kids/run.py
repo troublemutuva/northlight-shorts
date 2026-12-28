@@ -65,7 +65,7 @@ def main():
     else:
         notify.push("Kiddie Short ready: " + meta["title"][:50],
                     f"TITLE:\n{meta['title']}\n\nDESCRIPTION:\n{desc}\n\nAudience: YES, made for kids.", priority="high")
-        notify.push_file(mp4, os.path.basename(mp4), "Kiddie video file")
+        notify.send_video(mp4, os.path.basename(mp4), "Kiddie video file")
     cutoff = (now - timedelta(days=14)).isoformat()
     st["posted"] = [p for p in st["posted"] if p["at"] >= cutoff] + [{"at": now.isoformat(), "key": meta["key"], "title": meta["title"]}]
     json.dump(st, open(STATE, "w"), indent=1)
