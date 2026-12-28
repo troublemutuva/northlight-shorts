@@ -5,6 +5,12 @@
    "query": "covid symptoms",
    "topic_key": "covid-perijove-variant-spread",
    "title": "What to Know About the New PJ.2.1 Perijove COVID Variant"
+  },
+  {
+   "at": "2026-12-28T12:24:53.589310+00:00",
+   "query": "cbs news",
+   "topic_key": "us-ai-cyber-attacks-2026",
+   "title": "US Government Hit by Wave of AI Cyberattacks"
   }
  ]
 }
