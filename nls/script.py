@@ -5,6 +5,7 @@ Providers: Gemini (free tier, default) or Anthropic. Set GEMINI_API_KEY or ANTHR
 import json
 import os
 import re
+import time
 from datetime import datetime, timezone
 
 import requests
@@ -72,12 +73,10 @@ def _version(name):
     return float(m.group(1)) if m else 0.0
 
 
-def gemini_model(key):
-    """Use GEMINI_MODEL if set, else the newest stable 'flash' model this key can use."""
-    if os.getenv("GEMINI_MODEL"):
-        return os.environ["GEMINI_MODEL"]
-    if "name" in _model_cache:
-        return _model_cache["name"]
+def gemini_models(key):
+    """GEMINI_MODEL first if set, then this key's 'flash' models, newest stable first."""
+    if "names" in _model_cache:
+        return _model_cache["names"]
     r = requests.get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
                      headers={"x-goog-api-key": key}, timeout=30)
     r.raise_for_status()
@@ -89,9 +88,11 @@ def gemini_model(key):
         raise RuntimeError(f"No Gemini flash model available to this key: {names[:10]}")
     # prefer stable (no 'preview'), then highest version, then shortest name (the alias)
     flash.sort(key=lambda n: ("preview" in n, -_version(n), len(n)))
-    _model_cache["name"] = flash[0]
-    print(f"[llm] using {flash[0]}")
-    return flash[0]
+    if os.getenv("GEMINI_MODEL"):
+        flash.insert(0, os.environ["GEMINI_MODEL"])
+    _model_cache["names"] = flash[:4]
+    print(f"[llm] models: {flash[:4]}")
+    return _model_cache["names"]
 
 
 def call_llm(system, user):
@@ -108,19 +109,24 @@ def call_llm(system, user):
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
         raise RuntimeError("GEMINI_API_KEY secret is missing or empty")
-    model = gemini_model(key)
-    r = requests.post(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-        headers={"x-goog-api-key": key},
-        json={"systemInstruction": {"parts": [{"text": system}]},
-              "contents": [{"role": "user", "parts": [{"text": user}]}],
-              "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}},
-        timeout=120)
-    if r.status_code == 404 and _model_cache.get("name") == model:
-        _model_cache.clear()  # model retired: rediscover next call
-    if not r.ok:
-        raise RuntimeError(f"Gemini {model} HTTP {r.status_code}: {r.text[:200]}")
-    return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+    last = None
+    for model in gemini_models(key):
+        for wait in (0, 10, 30):  # back off on "busy" errors, then try the next model
+            time.sleep(wait)
+            r = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": key},
+                json={"systemInstruction": {"parts": [{"text": system}]},
+                      "contents": [{"role": "user", "parts": [{"text": user}]}],
+                      "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}},
+                timeout=120)
+            if r.ok:
+                return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+            last = f"Gemini {model} HTTP {r.status_code}: {r.text[:200]}"
+            print("[llm]", last.replace("\n", " ")[:160])
+            if r.status_code not in (429, 500, 502, 503, 504):
+                break  # not a temporary error: try the next model
+    raise RuntimeError(last)
 
 
 def validate(s):
@@ -145,9 +151,10 @@ def write_script(trend, sources, retries=2):
     user = _user_prompt(trend, sources)
     last = None
     for _ in range(retries + 1):
+        text = call_llm(SYSTEM, user)  # API errors are already retried inside; let them propagate
         try:
-            return validate(_extract_json(call_llm(SYSTEM, user)))
-        except Exception as e:  # retry on bad JSON / validation
+            return validate(_extract_json(text))
+        except Exception as e:  # retry only on bad JSON / validation
             last = e
             user += f"\n\nYour previous answer was rejected: {e}. Return valid JSON following every rule."
     raise RuntimeError(f"script generation failed: {last}")

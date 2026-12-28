@@ -69,7 +69,7 @@ def pick_story(st, geo):
             sc = scriptmod.write_script(tr, sources)
         except Exception as e:
             print("  skip: script error", e); llm_errors += 1
-            if llm_errors >= 3:
+            if llm_errors >= 2:
                 raise RuntimeError(f"LLM keeps failing: {e}")
             continue
         if sc.get("skip"):
