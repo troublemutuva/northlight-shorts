@@ -89,6 +89,12 @@
    "query": "hobby lobby",
    "topic_key": "hobby-lobby-car-crash-colorado",
    "title": "Car Crashes Through Colorado Hobby Lobby Leaving Multiple Injured"
+  },
+  {
+   "at": "2027-01-01T21:33:57.331971+00:00",
+   "query": "spurs vs wizards",
+   "topic_key": "spurs-vs-wizards",
+   "title": "Spurs Visit Wizards on New Year's Day Following Blockbuster Trade"
   }
  ]
 }
